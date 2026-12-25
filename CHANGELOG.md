@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The Node installer now removes a managed file's symbolic link during
+  uninstall and keeps the user file it points to inside the install folder.
+
 ## 0.2.6 - 2026-11-09
 
 - Installer (Node): the install folder and the project check now resolve links
