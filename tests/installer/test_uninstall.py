@@ -79,27 +79,30 @@ def test_uninstall_rejects_receipt_paths_outside_install_root(tmp_path):
     assert victim.read_text(encoding='utf-8') == 'do not touch'
 
 
-def test_uninstall_rejects_symlink_resolved_escape(tmp_path):
+@pytest.mark.parametrize('links_back', [False, True], ids=['outside-file', 'outside-link-back-inside'])
+def test_uninstall_rejects_symlink_resolved_escape(tmp_path, links_back):
+    # An outside link that leads back inside resolves within the root, but the entry to unlink is still outside.
     target = make_install(tmp_path)
     victim = tmp_path / 'outside.txt'
-    victim.write_text('do not touch', encoding='utf-8')
-    link = target / 'escape'
     try:
-        link.symlink_to(tmp_path, target_is_directory=True)
+        (target / 'escape').symlink_to(tmp_path, target_is_directory=True)
+        if links_back:
+            victim.symlink_to(target / 'SKILL.md')
+        else:
+            victim.write_text('do not touch', encoding='utf-8')
     except OSError:
         pytest.skip('symlinks unavailable on this platform')
+    before = victim.read_bytes()
 
     receipt_path = target / '.install-receipt.json'
     receipt = json.loads(receipt_path.read_text(encoding='utf-8'))
-    receipt['payload_hashes'] = {
-        'escape/outside.txt': hashlib.sha256(b'do not touch').hexdigest(),
-    }
+    receipt['payload_hashes'] = {'escape/outside.txt': hashlib.sha256(before).hexdigest()}
     receipt_path.write_text(json.dumps(receipt), encoding='utf-8')
 
     with pytest.raises(InstallError, match='managed payload path'):
         uninstall_skill(target, force=True)
 
-    assert victim.read_text(encoding='utf-8') == 'do not touch'
+    assert victim.read_bytes() == before
 
 
 def _link(at: Path, to: Path):
