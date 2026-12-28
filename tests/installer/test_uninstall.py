@@ -79,27 +79,53 @@ def test_uninstall_rejects_receipt_paths_outside_install_root(tmp_path):
     assert victim.read_text(encoding='utf-8') == 'do not touch'
 
 
-def test_uninstall_rejects_symlink_resolved_escape(tmp_path):
+@pytest.mark.parametrize('outside_entry', [True, False], ids=['outside-link-back-inside', 'inside-link-to-outside-file'])
+def test_uninstall_rejects_symlink_resolved_escape(tmp_path, outside_entry):
+    # Each case breaks one rule only: the entry's folder is outside, or the file it leads to is.
     target = make_install(tmp_path)
-    victim = tmp_path / 'outside.txt'
-    victim.write_text('do not touch', encoding='utf-8')
-    link = target / 'escape'
+    outside = tmp_path / 'outside.txt'
     try:
-        link.symlink_to(tmp_path, target_is_directory=True)
+        if outside_entry:
+            (target / 'escape').symlink_to(tmp_path, target_is_directory=True)
+            managed, link = 'escape/outside.txt', outside
+            link.symlink_to(target / 'SKILL.md')
+        else:
+            outside.write_text('do not touch', encoding='utf-8')
+            (target / 'real').mkdir()
+            managed, link = 'real/link.txt', target / 'real' / 'link.txt'
+            link.symlink_to(outside)
     except OSError:
         pytest.skip('symlinks unavailable on this platform')
+    before = outside.read_bytes()
+    leads_to = os.readlink(link)
 
     receipt_path = target / '.install-receipt.json'
     receipt = json.loads(receipt_path.read_text(encoding='utf-8'))
-    receipt['payload_hashes'] = {
-        'escape/outside.txt': hashlib.sha256(b'do not touch').hexdigest(),
-    }
+    receipt['payload_hashes'] = {managed: hashlib.sha256(before).hexdigest()}
     receipt_path.write_text(json.dumps(receipt), encoding='utf-8')
 
     with pytest.raises(InstallError, match='managed payload path'):
         uninstall_skill(target, force=True)
 
-    assert victim.read_text(encoding='utf-8') == 'do not touch'
+    assert os.readlink(link) == leads_to
+    assert outside.read_bytes() == before
+
+
+def test_force_uninstall_removes_inside_link_but_keeps_the_user_file_it_leads_to(tmp_path):
+    target = make_install(tmp_path)
+    managed = target / 'SKILL.md'
+    mine = target / 'my-skill.md'
+    mine.write_text('mine', encoding='utf-8')
+    managed.unlink()
+    try:
+        managed.symlink_to(mine)
+    except OSError:
+        pytest.skip('symlinks unavailable on this platform')
+
+    uninstall_skill(target, force=True)
+
+    assert not os.path.lexists(managed)
+    assert mine.read_text(encoding='utf-8') == 'mine'
 
 
 def _link(at: Path, to: Path):

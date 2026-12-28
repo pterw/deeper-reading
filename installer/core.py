@@ -70,6 +70,8 @@ def _managed_path(root: Path, raw: object) -> Path:
     candidate = root / _managed_relpath(raw)
     try:
         candidate.resolve(strict=False).relative_to(root)
+        # Unlink removes the entry itself, so its folder must be inside too: an outside link can lead back in.
+        candidate.parent.resolve(strict=False).relative_to(root)
     except ValueError as exc:
         raise InstallError(f'managed payload path escapes install root: {raw!r}') from exc
     return candidate

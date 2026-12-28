@@ -4,6 +4,9 @@
 
 - The Node installer now removes a managed file's symbolic link during
   uninstall and keeps the user file it points to inside the install folder.
+- The Python installer now refuses a receipt path whose folder is outside the
+  install folder, even when the file there links back inside. Uninstall used
+  to delete that outside link. The Node installer refuses it too.
 
 ## 0.2.6 - 2026-11-09
 
