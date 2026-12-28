@@ -124,7 +124,7 @@ function resolveOwnedMap(targetRoot, expectedHashes, { strict = true } = {}) {
   for (const [relativePath, expected] of Object.entries(expectedHashes)) {
     let candidate;
     try {
-      candidate = managedPath(target, relativePath);
+      candidate = managedPath(target, relativePath, { preserveLeaf: true });
     } catch (error) {
       if (strict) throw error;
       containment.push(error.message);
@@ -214,7 +214,7 @@ function pruneOwnedFiles(stage, staleOwned) {
     (left, right) => right.split("/").length - left.split("/").length
   );
   for (const relativePath of deepestFirst) {
-    const candidate = managedPath(stage, relativePath);
+    const candidate = managedPath(stage, relativePath, { preserveLeaf: true });
     if (existsSync(candidate) && statSync(candidate).isFile()) unlinkSync(candidate);
   }
   for (const directory of directoryTree(stage).sort((left, right) => right.length - left.length)) {

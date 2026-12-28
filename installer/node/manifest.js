@@ -64,7 +64,7 @@ function isInside(root, candidate) {
   );
 }
 
-export function managedPath(root, raw) {
+export function managedPath(root, raw, { preserveLeaf = false } = {}) {
   if (typeof raw !== "string" || raw.trim() === "")
     throw new InstallerError("managed payload path must be a non-empty relative path");
   const normalized = raw.replaceAll("\\", "/");
@@ -76,10 +76,18 @@ export function managedPath(root, raw) {
     parts.some((part) => part === "" || part === "." || part === "..")
   ) throw new InstallerError(`managed payload path escapes install root: ${JSON.stringify(raw)}`);
   const physicalRoot = physicalPath(root);
-  const candidate = physicalPath(path.join(root, ...parts));
+  const entry = path.join(root, ...parts);
+  const candidate = physicalPath(entry);
   if (!isInside(physicalRoot, candidate))
     throw new InstallerError(`managed payload path escapes install root: ${JSON.stringify(raw)}`);
-  return candidate;
+  if (!preserveLeaf) return candidate;
+
+  // Unlink owns the directory entry, even when it points at another file.
+  // Check its parent too: an outside directory could link back into the root.
+  const parent = physicalPath(path.dirname(entry));
+  if (!isInside(physicalRoot, parent))
+    throw new InstallerError(`managed payload path escapes install root: ${JSON.stringify(raw)}`);
+  return path.join(parent, path.basename(entry));
 }
 
 export function loadManifest(manifestPath) {

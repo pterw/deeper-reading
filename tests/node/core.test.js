@@ -98,6 +98,52 @@ test("uninstall refuses modified ownership unless forced and preserves unowned f
   assert.equal(readFileSync(note, "utf8"), "mine");
 });
 
+for (const mode of ["matching", "modified", "outside"]) {
+  test(`uninstall preserves the file behind the SKILL.md link (${mode})`, (t) => {
+    const { sandbox } = fixture(t);
+    const args = ["--target", "generic-agents", "--scope", "project", "--json"];
+    const options = { cwd: sandbox, home: path.join(sandbox, "home") };
+    const install = runNodeCli(["install", ...args], options);
+    assert.equal(install.status, 0, install.stderr);
+    const root = path.join(sandbox, ".agents", "skills", "deeper-reading");
+    const skill = path.join(root, "SKILL.md");
+    const custom = path.join(mode === "outside" ? sandbox : root, "custom", "SKILL.md");
+    const bytes = mode === "matching" ? readFileSync(skill) : Buffer.from("my own file");
+    mkdirSync(path.dirname(custom));
+    writeFileSync(custom, bytes);
+    rmSync(skill);
+    symlinkSync(path.relative(root, custom), skill, "file");
+
+    const uninstall = (...flags) => runNodeCli(["uninstall", ...args, ...flags], options);
+    if (mode === "modified") {
+      assert.equal(uninstall().status, 2);
+      assert.ok(lstatSync(skill).isSymbolicLink());
+    }
+    const result = mode === "matching" ? uninstall() : uninstall("--force");
+    assert.equal(result.status, mode === "outside" ? 2 : 0, result.stderr);
+    assert.deepEqual(readFileSync(custom), bytes);
+    if (mode === "outside") assert.ok(lstatSync(skill).isSymbolicLink());
+    else assert.equal(lstatSync(skill, { throwIfNoEntry: false }), undefined);
+  });
+}
+
+test("forced uninstall refuses an outside parent even when its file links back inside", (t) => {
+  const { sandbox, targetRoot, options } = fixture(t);
+  installSkill(options);
+  const outside = path.join(sandbox, "outside");
+  mkdirSync(outside);
+  symlinkSync(outside, path.join(targetRoot, "alias"), process.platform === "win32" ? "junction" : "dir");
+  const skill = path.join(targetRoot, "SKILL.md");
+  const link = path.join(outside, "link");
+  symlinkSync(skill, link, "file");
+  const receipt = readReceipt(targetRoot);
+  receipt.payload_hashes = { "alias/link": sha256File(skill) };
+  writeReceipt(targetRoot, receipt);
+  assert.throws(() => uninstallSkill(targetRoot, { force: true }), /managed payload path/);
+  assert.ok(lstatSync(link).isSymbolicLink());
+  assert.ok(existsSync(skill));
+});
+
 test("dry-run returns the shared plan without creating the target", (t) => {
   const { targetRoot, options } = fixture(t);
   const direct = buildInstallPlan(options);
