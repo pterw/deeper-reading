@@ -6,6 +6,8 @@ from __future__ import annotations
 import argparse
 from importlib.metadata import version
 from pathlib import Path
+import sys
+sys.dont_write_bytecode = True  # a cache in the installed folder blocks a reinstall
 from script_io import run_cli
 import shutil
 import subprocess

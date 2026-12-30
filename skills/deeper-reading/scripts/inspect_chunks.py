@@ -6,6 +6,8 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import sys
+sys.dont_write_bytecode = True  # a cache in the installed folder blocks a reinstall
 from script_io import run_cli
 
 from chunk_view import detail_block, group_media, summary_line

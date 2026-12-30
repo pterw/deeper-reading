@@ -7,6 +7,9 @@
 - The Python installer now refuses a receipt path whose folder is outside the
   install folder, even when the file there links back inside. Uninstall used
   to delete that outside link. The Node installer refuses it too.
+- Running the skill's scripts no longer leaves a `scripts/__pycache__` folder
+  in the installed skill. Uninstall used to leave that folder behind, and the
+  next install then refused it. Uninstall then install now works.
 
 ## 0.2.6 - 2026-11-09
 

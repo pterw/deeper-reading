@@ -7,6 +7,8 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import sys
+sys.dont_write_bytecode = True  # a cache in the installed folder blocks a reinstall
 from script_io import run_cli, write_text_atomic
 from typing import Any
 
