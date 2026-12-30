@@ -9,8 +9,8 @@
   to delete that outside link. The Node installer refuses it too.
 - Running the skill's scripts no longer writes a `scripts/__pycache__` folder
   into the installed skill. Uninstall used to leave that folder behind, and the
-  next install then refused the skill folder. For a skill folder that holds no
-  old cache, uninstall then install now works.
+  next install then refused the skill folder. For a skill folder that holds only
+  what the installer put there, uninstall then install now works.
 - Installing over an existing install, with either installer, now drops
   anything named `__pycache__` from the skill folder and keeps your other
   files.
