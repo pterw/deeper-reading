@@ -274,6 +274,7 @@ export function installSkill(options) {
 
 // Deletes from the staging copy: a `filter` on `cpSync` makes Node copy a junction as a symbolic link.
 function dropBytecodeCaches(directory) {
+  if (!existsSync(directory)) return;
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const child = path.join(directory, entry.name);
     if (entry.name === "__pycache__") rmSync(child, { recursive: true, force: true });
