@@ -161,14 +161,15 @@ _SKILLS_AGENTS = {'claude': 'claude-code', 'codex': 'codex'}
 def _recovery_hint(target_name: str | None, scope: str | None) -> str:
     """Recovery text for a folder with no receipt; `skills remove` only for the two tested agents."""
     agent = _SKILLS_AGENTS.get(target_name or '')
+    cause = ' The folder has no receipt: an earlier uninstall left files in it, or `npx skills add` replaced it. '
     if agent is None:
-        return ' The folder has no receipt, likely replaced by `npx skills add`. To recover: ' + _DELETE_ROUTE
+        return cause + 'To recover, move out any file you want to keep, then ' + _DELETE_ROUTE
     flag = '' if scope == 'project' else ' -g'
     where = ' (from the project directory)' if scope == 'project' else ''
-    return (
-        f' The folder has no receipt, likely replaced by `npx skills add`. To recover, run '
-        f'`npx skills remove deeper-reading{flag} -a {agent} -y`{where}; a shared `.agents` folder may belong to '
-        f'more than one agent, so list each (`-a claude-code codex`). Otherwise ' + _DELETE_ROUTE
+    return cause + (
+        f'If `npx skills add` replaced it, run `npx skills remove deeper-reading{flag} -a {agent} -y`{where}; '
+        f'a shared `.agents` folder may belong to more than one agent, so list each (`-a claude-code codex`). '
+        f'Otherwise, move out any file you want to keep, then ' + _DELETE_ROUTE
     )
 
 
@@ -265,7 +266,7 @@ def install_skill(
 
         try:
             if had_target:
-                shutil.copytree(target_root, stage)
+                shutil.copytree(target_root, stage, ignore=shutil.ignore_patterns('__pycache__'))
                 _prune_owned_files(stage, stale_owned)
             else:
                 stage.mkdir()

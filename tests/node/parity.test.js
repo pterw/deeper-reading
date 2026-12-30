@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -61,3 +61,48 @@ for (const { name, args, state, code, blocked } of CASES) {
     }
   });
 }
+
+// Observes one installer through install, upgrade over a leftover cache, uninstall and reinstall.
+function upgradeOverCache(run, sandbox) {
+  const home = path.join(sandbox, "home");
+  const project = path.join(sandbox, "project");
+  mkdirSync(home, { recursive: true });
+  mkdirSync(project);
+  const skill = path.join(project, ".agents", "skills", "deeper-reading");
+  const cache = path.join(skill, "scripts", "__pycache__");
+  const note = path.join(skill, "note.txt");
+  const steps = [];
+  const step = (command) => {
+    const result = run([command, ...BASE, "--project-dir", project], { cwd: project, home });
+    steps.push([command, result.status, parseJson(result.stdout).state]);
+  };
+
+  step("install");
+  mkdirSync(cache);
+  writeFileSync(path.join(cache, "script_io.cpython-313.pyc"), "cache");
+  writeFileSync(note, "my note\n");
+  step("install");
+  const cacheAfterUpgrade = existsSync(cache);
+  const noteAfterUpgrade = existsSync(note) ? readFileSync(note, "utf8") : null;
+  rmSync(note, { force: true });
+  step("uninstall");
+  const folderAfterUninstall = existsSync(skill);
+  step("install");
+  return { steps, cacheAfterUpgrade, noteAfterUpgrade, folderAfterUninstall };
+}
+
+test("Node and Python upgrades drop a bytecode cache, keep a user file and allow a reinstall", (t) => {
+  const sandbox = mkdtempSync(path.join(os.tmpdir(), "deeper-reading-parity-"));
+  t.after(() => rmSync(sandbox, { recursive: true, force: true }));
+  const expected = {
+    steps: [["install", 0, "installed"], ["install", 0, "installed"], ["uninstall", 0, "uninstalled"], ["install", 0, "installed"]],
+    cacheAfterUpgrade: false,
+    noteAfterUpgrade: "my note\n",
+    folderAfterUninstall: false
+  };
+  // One comparison, so a failure shows what each installer did.
+  assert.deepEqual({
+    node: upgradeOverCache(runNodeCli, path.join(sandbox, "node")),
+    python: upgradeOverCache(runPythonCli, path.join(sandbox, "python"))
+  }, { node: expected, python: expected });
+});
