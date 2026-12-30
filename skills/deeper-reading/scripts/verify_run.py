@@ -19,6 +19,7 @@ from typing import Any
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
+sys.dont_write_bytecode = True  # a cache in the installed folder blocks a reinstall
 from chunk_common import canonical_run_paths, check_dispositions, manifest_media, render_traversal_report
 from evidence_atoms import atom_id as evidence_atom_id
 if __package__:

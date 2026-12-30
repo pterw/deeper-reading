@@ -110,7 +110,7 @@ The skill is installed at `<base>/skills/deeper-reading`, where `<base>` depends
 | `installer.owner.mismatch` | The receipt belongs to another target or scope than the request. |
 | `installer.project.escape` | Project scope, and the resolved folder is outside the resolved project, for example a `.claude` that is a link out of the project. `install` checks this even with no receipt, before writing anything. It is also given when a link on the way to the folder leads nowhere (the folder it points to does not exist); create that folder, or remove the link. The Node installer, at user scope, also exits 2 with that advice and no code; the Python installer does not refuse there and creates the missing folder through the link. Use `--scope user` or a real folder in the project; if `.claude` or `.claude/skills` is a link out, remove that link itself and not its contents. To remove an existing install there, delete it by hand first. |
 | `installer.receipt.owner_invalid` | The receipt's `target` is missing or unknown, or its `scope` is not `user` or `project`. Delete the skill folder `deeper-reading`; if it is a link, remove the link itself and not its contents; never delete only the shared `.agents` folder; then run `install`. |
-| `installer.receipt.missing` | `install` or `uninstall` found the folder without a receipt, for example after `npx skills add`. The message gives the recovery; see [Mixing installers and recovering from `npx skills add`](#mixing-installers-and-recovering-from-npx-skills-add). `verify` fails there without this code. |
+| `installer.receipt.missing` | `install` or `uninstall` found the folder without a receipt: an earlier uninstall left files in it, or `npx skills add` replaced it. The message names both causes and gives the recovery; see [Mixing installers and recovering from `npx skills add`](#mixing-installers-and-recovering-from-npx-skills-add). `verify` fails there without this code. |
 
 For `install` and `uninstall` (not `verify` or `--dry-run`), the check repeats inside the target lock, so if another target takes the folder after the first check, the operation is refused with the same code. A linked skills folder is the usual cause of `installer.owner.mismatch`. If `~/.claude/skills` is a link to `~/.agents/skills`, both targets resolve to one folder, so the target that did not install it is refused. The message names the owning target and the working command: `--target <owner>`, plus `--scope <owner scope>` when the scope differs. `generic-agents` and `codex` share a root by design and are not refused for it. `--project-dir` is ignored for user scope.
 
@@ -130,6 +130,8 @@ Those are alternatives: use the line for your agent. `codex` and `generic-agents
 ```sh
 npx skills remove deeper-reading -g -a claude-code codex -y
 ```
+
+If the folder is a leftover from an earlier uninstall, `npx skills remove` does not clear it. Move out any file you want to keep, delete the skill folder as described below, then run `install`.
 
 For any other target, or if you prefer, delete by hand: delete the skill folder `deeper-reading` for each agent; if it is a link, remove the link itself and not its contents; never delete only the shared `.agents` folder; then run `install` for each agent.
 
@@ -151,7 +153,7 @@ Verification re-reads installed bytes and checks the canonical root, payload has
 python installer/install.py uninstall --target generic-agents --scope user --json
 ```
 
-Uninstall removes only files owned by the installation receipt. Modified managed files cause refusal unless the explicit force path is used. Unowned user files are preserved.
+Uninstall removes only files owned by the installation receipt. Modified managed files cause refusal unless the explicit force path is used. Unowned user files are preserved. A folder that still holds files the installer does not own is kept, without a receipt, and `install` then refuses it with `installer.receipt.missing`. Move out any file you want to keep and delete the folder before you install again.
 
 ## Windows and POSIX wrappers
 

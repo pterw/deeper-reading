@@ -164,21 +164,18 @@ const DELETE_ROUTE =
   "delete the skill folder `deeper-reading` for each agent; if it is a link, remove the link itself " +
   "and not its contents; never delete only the shared `.agents` folder; then run `install` for each agent.";
 
-// The refusal text for a folder with no receipt: it was probably replaced by `npx skills add`.
+// The refusal text for a folder with no receipt; `skills remove` only for the two tested agents.
 function missingReceiptMessage(base, targetName, scope) {
   const agent = SKILLS_AGENTS[targetName];
-  const parts = [`${base}. The folder has no installation receipt; it was likely replaced by \`npx skills add\`.`];
-  if (agent) {
-    const global = scope === "project" ? "" : " -g";
-    const where = scope === "project" ? " (from the project directory)" : "";
-    parts.push(
-      `Either run \`npx skills remove deeper-reading${global} -a ${agent} -y\`${where} ` +
-      "(a shared `.agents` folder may belong to more than one agent, so `remove` must list each agent, " +
-      "for example `-a claude-code codex`), or"
-    );
-  }
-  parts.push(`${agent ? "" : "To recover, "}${DELETE_ROUTE}`);
-  return parts.join(" ");
+  const cause = `${base}. The folder has no receipt: an earlier uninstall left files in it, ` +
+    "or `npx skills add` replaced it. ";
+  if (!agent) return `${cause}To recover, move out any file you want to keep, then ${DELETE_ROUTE}`;
+  const global = scope === "project" ? "" : " -g";
+  const where = scope === "project" ? " (from the project directory)" : "";
+  return cause +
+    `If \`npx skills add\` replaced it, run \`npx skills remove deeper-reading${global} -a ${agent} -y\`${where}; ` +
+    "a shared `.agents` folder may belong to more than one agent, so list each (`-a claude-code codex`). " +
+    `Otherwise, move out any file you want to keep, then ${DELETE_ROUTE}`;
 }
 
 function upgradeOwnership(targetRoot, expectedHashes, options) {
@@ -275,6 +272,16 @@ export function installSkill(options) {
   });
 }
 
+// Deletes from the staging copy: a `filter` on `cpSync` makes Node copy a junction as a symbolic link.
+function dropBytecodeCaches(directory) {
+  if (!existsSync(directory)) return;
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const child = path.join(directory, entry.name);
+    if (entry.name === "__pycache__") rmSync(child, { recursive: true, force: true });
+    else if (entry.isDirectory()) dropBytecodeCaches(child);
+  }
+}
+
 function installLocked(options) {
   const prepared = prepare(options);
   const { packageRoot, targetRoot, expectedHashes, hadTarget, staleOwned } = prepared;
@@ -289,6 +296,7 @@ function installLocked(options) {
   try {
     if (hadTarget) {
       cpSync(targetRoot, stage, { recursive: true, preserveTimestamps: true });
+      dropBytecodeCaches(stage);
       pruneOwnedFiles(stage, staleOwned);
     } else {
       mkdirSync(stage);

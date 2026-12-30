@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { parseJson, runNodeCli, runPythonCli } from "./helpers.js";
+import { findPython, parseJson, runNodeCli, runPythonCli } from "./helpers.js";
 
 function sandboxFor(t) {
   const sandbox = mkdtempSync(path.join(os.tmpdir(), "deeper-reading-cross-"));
@@ -25,6 +26,13 @@ function installArgs(project) {
 function verifyArgs(project) {
   return [
     "verify", "--target", "generic-agents", "--scope", "project",
+    "--project-dir", project, "--json"
+  ];
+}
+
+function uninstallArgs(project) {
+  return [
+    "uninstall", "--target", "generic-agents", "--scope", "project",
     "--project-dir", project, "--json"
   ];
 }
@@ -64,3 +72,33 @@ test("a file corrupted after a Node install fails the Python verify", (t) => {
   assert.equal(verify.body.passed, false);
   assert.notEqual(verify.result.status, 0);
 });
+
+// Runs an installed script the way an agent does, with Python's bytecode writing at its default.
+function runInstalledScript(target, name, { home, project }) {
+  const { command, prefix } = findPython();
+  const env = { ...process.env, HOME: home, USERPROFILE: home };
+  delete env.PYTHONDONTWRITEBYTECODE;
+  delete env.PYTHONPYCACHEPREFIX;
+  return spawnSync(command, [...prefix, path.join(target, "scripts", name), "--help"], {
+    cwd: project, env, encoding: "utf8", timeout: 30000
+  });
+}
+
+for (const [installer, runner] of [["Node", runNodeCli], ["Python", runPythonCli]]) {
+  test(`the ${installer} installer reinstalls after a script has run and an uninstall`, (t) => {
+    const box = sandboxFor(t);
+    const install = run(runner, installArgs(box.project), box);
+    assert.equal(install.result.status, 0, install.result.stderr);
+    const { target } = install.body;
+    const script = runInstalledScript(target, "extract_markdown.py", box);
+    assert.equal(script.status, 0, script.stderr);
+
+    const uninstall = run(runner, uninstallArgs(box.project), box);
+    assert.equal(uninstall.result.status, 0, uninstall.result.stderr);
+    assert.equal(uninstall.body.preserved_root, false);
+    assert.equal(existsSync(target), false);
+
+    const reinstall = run(runner, installArgs(box.project), box);
+    assert.equal(reinstall.result.status, 0, reinstall.result.stdout + reinstall.result.stderr);
+  });
+}
