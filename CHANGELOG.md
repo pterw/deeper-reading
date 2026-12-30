@@ -1,9 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.2.7 - 2026-12-30
 
+- If you have used the skill with 0.2.6 or older, upgrade before you uninstall:
+  run `install` with 0.2.7 first. Uninstalling without the upgrade leaves the
+  skill folder behind, and the next `install` refuses it.
 - The Node installer now removes a managed file's symbolic link during
   uninstall and keeps the user file it points to inside the install folder.
+  Thanks to @Navinkumar2001.
 - The Python installer now refuses a receipt path whose folder is outside the
   install folder, even when the file there links back inside. Uninstall used
   to delete that outside link. The Node installer refuses it too.
