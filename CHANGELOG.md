@@ -1,9 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.2.7 - 2026-12-30
 
+- If you have used the skill with 0.2.6 or older, upgrade before you uninstall.
+  For each skill folder you installed, run
+  `npx deeper-reading@0.2.7 install --target <name> --scope <user|project>`,
+  from the project directory for project scope. For `<name>`, use `target` from
+  the folder's `.install-receipt.json`, not `auto`, which can now pick another
+  folder. Name the version: without it, `npx` runs an older global install if
+  you have one. With the Python installer, run `install` from 0.2.7 with the
+  same target, scope and project directory. Uninstalling without the upgrade
+  leaves the skill folder behind, and the next `install` refuses it.
 - The Node installer now removes a managed file's symbolic link during
   uninstall and keeps the user file it points to inside the install folder.
+  Thanks to @Navinkumar2001.
 - The Python installer now refuses a receipt path whose folder is outside the
   install folder, even when the file there links back inside. Uninstall used
   to delete that outside link. The Node installer refuses it too.
@@ -16,8 +26,7 @@
 - When `install` or `uninstall` refuses a skill folder with no receipt, the
   message now also names files left by an earlier uninstall as a cause, and
   says to move out any file you want to keep and delete the folder. A folder
-  already left behind by an older uninstall must still be deleted by hand
-  once.
+  that an uninstall has already left behind must still be deleted by hand once.
 
 ## 0.2.6 - 2026-11-09
 
