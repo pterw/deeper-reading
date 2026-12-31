@@ -1,4 +1,5 @@
 import json
+import stat
 from pathlib import Path
 
 import pytest
@@ -144,6 +145,21 @@ def test_receipt_failure_still_rolls_back_to_the_previous_install(tmp_path):
 
     assert (target / 'SKILL.md').read_bytes() == original
     assert verify_installation(target)['passed'] is True
+
+
+def test_upgrade_handles_read_only_owned_file(tmp_path):
+    target, _ = install(tmp_path)
+    skill = target / 'SKILL.md'
+    skill.chmod(skill.stat().st_mode & ~stat.S_IWUSR)
+    try:
+        _, result = install(tmp_path)
+        assert result['state'] == 'installed'
+        assert verify_installation(target)['passed'] is True
+        assert not list(target.parent.glob('.deeper-reading.stage-*'))
+        assert not list(target.parent.glob('.deeper-reading.backup-*'))
+    finally:
+        if skill.exists():
+            skill.chmod(skill.stat().st_mode | stat.S_IWUSR)
 
 
 def test_upgrade_preserves_unowned_files(tmp_path):

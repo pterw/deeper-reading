@@ -10,6 +10,7 @@ from pathlib import Path
 from pathlib import PurePosixPath
 import re
 import shutil
+import stat
 import uuid
 from typing import Callable
 
@@ -102,6 +103,23 @@ def payload_hashes(package_root: Path, manifest: Manifest) -> dict[str, str]:
     return {str(path.relative_to(root)).replace(os.sep, '/'): _sha256(path) for path in payload_files(package_root, manifest)}
 
 
+def _make_writable(path: Path) -> None:
+    """Allow transaction-local cleanup and replacement of read-only copied files."""
+    try:
+        mode = path.stat().st_mode
+        path.chmod(mode | stat.S_IWUSR)
+    except FileNotFoundError:
+        return
+
+
+def _make_tree_writable(root: Path) -> None:
+    if not root.exists():
+        return
+    _make_writable(root)
+    for path in root.rglob('*'):
+        _make_writable(path)
+
+
 def _copy_payload(package_root: Path, stage: Path, manifest: Manifest) -> None:
     root = skill_root(manifest.data, package_root)
     for raw in manifest['payload']:
@@ -129,8 +147,14 @@ def verify_installed(target_root: Path, expected_hashes: dict[str, str]) -> list
 
 
 def _remove_tree(path: Path) -> None:
-    if path.exists():
-        shutil.rmtree(path)
+    if not path.exists():
+        return
+
+    def onerror(function, failed_path, exc_info):
+        _make_writable(Path(failed_path))
+        function(failed_path)
+
+    shutil.rmtree(path, onerror=onerror)
 
 
 
@@ -267,6 +291,7 @@ def install_skill(
         try:
             if had_target:
                 shutil.copytree(target_root, stage, ignore=shutil.ignore_patterns('__pycache__'))
+                _make_tree_writable(stage)
                 _prune_owned_files(stage, stale_owned)
             else:
                 stage.mkdir()
@@ -461,6 +486,7 @@ def uninstall_skill(
         for rel in sorted(owned, key=lambda x: len(Path(x).parts), reverse=True):
             path = _managed_path(target, rel)
             if path.is_file():
+                _make_writable(path.parent)
                 path.unlink()
                 removed.append(rel)
 

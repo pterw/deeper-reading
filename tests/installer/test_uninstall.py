@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import stat
 
 import pytest
 
@@ -29,6 +30,22 @@ def test_uninstall_preserves_unowned_file(tmp_path):
     assert note.read_text(encoding='utf-8') == 'mine'
     assert not (target/'SKILL.md').exists()
     assert not (target/'.install-receipt.json').exists()
+
+
+def test_uninstall_handles_read_only_owned_file_and_root(tmp_path):
+    target = make_install(tmp_path)
+    skill = target / 'SKILL.md'
+    skill.chmod(skill.stat().st_mode & ~stat.S_IWUSR)
+    target.chmod(target.stat().st_mode & ~stat.S_IWUSR)
+    try:
+        result = uninstall_skill(target)
+        assert result['state'] == 'uninstalled'
+        assert not target.exists()
+    finally:
+        if skill.exists():
+            skill.chmod(skill.stat().st_mode | stat.S_IWUSR)
+        if target.exists():
+            target.chmod(target.stat().st_mode | stat.S_IWUSR)
 
 
 def test_uninstall_refuses_modified_owned_file_without_force(tmp_path):
